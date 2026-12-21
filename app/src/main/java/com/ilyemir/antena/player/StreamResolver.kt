@@ -1,74 +1,117 @@
 package com.ilyemir.antena.player
 
-import androidx.media3.common.util.UnstableApi
-import com.ilyemir.antena.data.db.ChannelEntity
-import java.net.HttpURLConnection
-import java.net.URI
+import android.util.Log
+import com.ilyemir.antena.data.Channel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Kanal çalınmadan HEMEN önce çalışan hafif dinamik akış çözücü.
+ * `web://` ve `yt://` önekli dinamik yayın adreslerini gerçek `.m3u8` adresine çevirir.
  *
- * Havuzda iki özel şema kullanılır; Media3 bunları doğrudan çalamaz,
- * bu çözücü oynatma anında gerçek .m3u8 adresine çevirir:
- *
- *  - `web://<sayfa>` — yayıncının canlı izleme sayfasını `Mozilla/5.0` User-Agent
- *    ile indirir, HTML içindeki canlı `.m3u8` adresini regex ile ayıklar
- *    (DMAX, TLC, Teve2, TV8.5 — token'lar sayfa başına taze üretildiği için
- *    havuza sabit adres yazmak yerine her zap'ta çözülür).
- *  - `yt://<youtube-canlı-adresi>` —/@kanal/live veya watch?v= adresinden
- *    videoId bulur, watch sayfasındaki `ytInitialPlayerResponse` içinden
- *    `hlsManifestUrl` değerini ayıklar (HT Spor, TGRT Haber, Beyaz TV ...).
- *
- * Çözüm başarısız olursa orijinal adres (önek soyulmuş) döner; oynatıcı
- * en kötü ihtimalle her zamanki gibi sessizce yeniden dener.
+ * v2 hız iyileştirmeleri:
+ *  - Paylaşılan [NetworkClient.http] bağlantı havuzu.
+ *  - 25 dakikalık bellek içi önbellek + açılışta arka plan paralel ön-çözümleme ([preResolveAll]).
+ *  - Aday `.m3u8` adresleri sırayla değil paralel doğrulanır.
  */
-@UnstableApi
 object StreamResolver {
 
+    private const val TAG = "AntenaResolver"
     const val WEB_SCHEME = "web://"
     const val YT_SCHEME = "yt://"
 
-    /** Kanal adresi çözülmeli mi? (web:// veya yt:// öneki) */
+    private const val CACHE_TTL_MS = 25L * 60L * 1000L
+    private const val MAX_CANDIDATES = 4
+    private const val INNERTUBE_PLAYER_URL =
+        "https://www.youtube.com/youtubei/v1/player?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+
+    data class Resolved(val url: String, val userAgent: String?)
+    private data class CachedEntry(val resolved: Resolved, val expiresAtMs: Long)
+
+    private val cache = ConcurrentHashMap<String, CachedEntry>()
+
+    private val m3u8Regex = Regex("""https?:\\?/\\?/[^"'\s\\]+?\.m3u8[^"'\s\\]*""")
+    private val hlsManifestRegex = Regex(""""hlsManifestUrl"\s*:\s*"(https:[^"]+)"""")
+    private val videoIdRegex = Regex(""""videoId"\s*:\s*"([\w-]{11})"""")
+    private val watchVRegex = Regex("""[?&]v=([\w-]{11})""")
+
     fun needsResolution(url: String): Boolean =
         url.startsWith(WEB_SCHEME, ignoreCase = true) || url.startsWith(YT_SCHEME, ignoreCase = true)
 
-    /**
-     * Kanalı Media3'ün çalabileceği gerçek bir http(s) akış adresine çevirir.
-     * Çözücü hangi User-Agent ile yayın aldıysa oynatıcının da aynı UA'yı kullanması
-     * gerekir (googlevideo parça istekleri UA'ya bağlıdır; aksi halde 403).
-     * Ağ hatası/boş sonuç halinde öneki soyulmuş adres aynen döner.
-     */
-    suspend fun resolve(channel: ChannelEntity): Resolved {
-        val url = channel.url
-        return when {
-            url.startsWith(WEB_SCHEME, ignoreCase = true) -> {
-                val page = url.removePrefix(WEB_SCHEME)
-                Resolved(runCatching { resolveWeb(page) }.getOrNull() ?: page, null)
-            }
+    fun invalidate(rawUrl: String) {
+        cache.remove(rawUrl)
+    }
 
-            url.startsWith(YT_SCHEME, ignoreCase = true) -> {
-                val page = url.removePrefix(YT_SCHEME)
-                Resolved(
-                    runCatching { resolveYouTube(page) }.getOrNull() ?: page,
-                    // Manifest mobil UA ile çözüldü: parçalar da aynı UA ile istenmeli.
-                    YOUTUBE_USER_AGENT,
-                )
-            }
+    /** Uygulama açıldıktan kısa süre sonra tüm `web://` birincil adresleri paralel önbelleğe alır. */
+    suspend fun preResolveAll(channels: List<Channel>, initialDelayMs: Long = 600L) {
+        if (initialDelayMs > 0) delay(initialDelayMs)
+        val targets = channels
+            .mapNotNull { it.urls.firstOrNull() }
+            .filter { needsResolution(it) }
+            .distinct()
+        if (targets.isEmpty()) return
 
-            else -> Resolved(url, null)
+        supervisorScope {
+            targets.map { rawUrl ->
+                async(Dispatchers.IO) {
+                    runCatching {
+                        val res = resolve(rawUrl, forceRefresh = false)
+                        Log.i(TAG, "Pre-resolved $rawUrl -> ok=${!needsResolution(res.url)}")
+                    }
+                }
+            }.awaitAll()
         }
     }
 
-    /** @param url Media3'ün çalacağı adres; @param userAgent oynatıcının kullanacağı UA (null → kanal/varsayılan). */
-    data class Resolved(val url: String, val userAgent: String?)
+    suspend fun resolve(rawUrl: String, forceRefresh: Boolean = false): Resolved {
+        if (!needsResolution(rawUrl)) return Resolved(rawUrl, null)
+
+        val now = System.currentTimeMillis()
+        if (!forceRefresh) {
+            cache[rawUrl]?.let { entry ->
+                if (now < entry.expiresAtMs) return entry.resolved
+            }
+        }
+
+        val resolved = when {
+            rawUrl.startsWith(WEB_SCHEME, ignoreCase = true) -> {
+                val page = rawUrl.removePrefix(WEB_SCHEME)
+                val found = runCatching { resolveWeb(page) }.getOrNull()
+                if (found != null) {
+                    val result = Resolved(found, null)
+                    cache[rawUrl] = CachedEntry(result, now + CACHE_TTL_MS)
+                    result
+                } else {
+                    Resolved(page, null)
+                }
+            }
+            rawUrl.startsWith(YT_SCHEME, ignoreCase = true) -> {
+                val page = rawUrl.removePrefix(YT_SCHEME)
+                val found = runCatching { resolveYouTube(page) }.getOrNull()
+                val result = Resolved(found ?: page, NetworkClient.MOBILE_UA)
+                if (found != null) {
+                    cache[rawUrl] = CachedEntry(result, now + CACHE_TTL_MS)
+                }
+                result
+            }
+            else -> Resolved(rawUrl, null)
+        }
+        return resolved
+    }
 
     private suspend fun resolveWeb(pageUrl: String): String? = withContext(Dispatchers.IO) {
-        val html = fetchText(pageUrl)
-        // HTML içindeki .m3u8 adresleri bazen \/ veya &amp; kaçışlarıyla gelir.
-        val candidates = Regex("""https?:\\?/\\?/[^"'\s\\]+?\.m3u8[^"'\s\\]*""")
-            .findAll(html)
+        val html = fetchText(pageUrl, NetworkClient.BROWSER_UA) ?: return@withContext null
+        val candidates = m3u8Regex.findAll(html)
             .map {
                 it.value
                     .replace("\\/", "/")
@@ -76,122 +119,85 @@ object StreamResolver {
                     .trimEnd('\\')
             }
             .distinct()
+            .take(MAX_CANDIDATES)
             .toList()
         if (candidates.isEmpty()) return@withContext null
-        // Sayfadaki adreslerin bir kısmı ölü/eski CDN'e işaret eder (Teve2 gibi):
-        // ilk çalışanı seç, hiçbiri dönmezse en iyi ihtimale düş.
-        val referer = URI(pageUrl).let { "${it.scheme}://${it.host}/" }
-        candidates.asSequence().take(MAX_CANDIDATES).firstOrNull { isLivePlaylist(it, referer) }
-            ?: candidates.first()
+        if (candidates.size == 1) return@withContext candidates.first()
+
+        val referer = runCatching {
+            val u = URI(pageUrl)
+            "${u.scheme}://${u.host}/"
+        }.getOrNull()
+
+        // Birden fazla aday varsa (Teve2 gibi) paralel doğrula, ilk çalışanı al.
+        val checks = coroutineScope {
+            candidates.map { candidate ->
+                async(Dispatchers.IO) {
+                    if (isLivePlaylist(candidate, referer)) candidate else null
+                }
+            }.awaitAll()
+        }
+        checks.firstOrNull { it != null } ?: candidates.first()
     }
 
-    /** Adresin gerçekten oynatılabilir bir HLS manifesti olup olmadığını hızlıca doğrular. */
     private fun isLivePlaylist(url: String, referer: String?): Boolean = runCatching {
-        val connection = URI(url).toURL().openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 4_000
-            connection.readTimeout = 6_000
-            connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", BROWSER_USER_AGENT)
-            referer?.let { connection.setRequestProperty("Referer", it) }
-            if (connection.responseCode !in 200..299) return@runCatching false
-            val buffer = CharArray(96)
-            val length = connection.inputStream.bufferedReader(Charsets.UTF_8)
-                .use { reader -> reader.read(buffer, 0, buffer.size) }
-            val head = if (length <= 0) "" else String(buffer, 0, length)
-            head.startsWith("#EXTM3U") || head.contains("#EXTINF") || head.contains("#EXT-X-STREAM-INF")
-        } finally {
-            connection.disconnect()
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", NetworkClient.BROWSER_UA)
+            .apply { if (referer != null) header("Referer", referer) }
+            .build()
+        NetworkClient.http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@use false
+            val body = resp.body ?: return@use false
+            val buf = ByteArray(128)
+            val n = body.byteStream().read(buf)
+            if (n <= 0) return@use false
+            val head = String(buf, 0, n, Charsets.UTF_8)
+            head.contains("#EXTM3U") || head.contains("#EXTINF") || head.contains("#EXT-X-STREAM-INF")
         }
     }.getOrDefault(false)
 
     private suspend fun resolveYouTube(liveUrl: String): String? = withContext(Dispatchers.IO) {
-        // 1) /@kanal/live sayfasının kendisi çoğu zaman ytInitialPlayerResponse taşır.
-        val liveHtml = runCatching { fetchText(liveUrl, YOUTUBE_USER_AGENT) }.getOrNull()
-        liveHtml?.let { extractHls(it) }?.let { return@withContext it }
+        val liveHtml = fetchText(liveUrl, NetworkClient.MOBILE_UA)
+        liveHtml?.let(::extractHls)?.let { return@withContext it }
 
-        // 2) Sayfa player response içermiyorsa videoId bulup watch sayfasını çöz.
-        val videoId = liveHtml?.let(::findVideoId)
-            ?: Regex("""[?&]v=([\w-]{11})""").find(liveUrl)?.groupValues?.get(1)
+        val videoId = liveHtml?.let { videoIdRegex.find(it)?.groupValues?.get(1) }
+            ?: watchVRegex.find(liveUrl)?.groupValues?.get(1)
             ?: return@withContext null
-        val watchHtml = runCatching {
-            fetchText("https://www.youtube.com/watch?v=$videoId", YOUTUBE_USER_AGENT)
-        }.getOrNull()
-        watchHtml?.let(::extractHls)
-            // 3) Son çare: innertube player API.
-            ?: runCatching { fetchPlayerResponseHls(videoId) }.getOrNull()
+
+        val watchHtml = fetchText("https://www.youtube.com/watch?v=$videoId", NetworkClient.MOBILE_UA)
+        watchHtml?.let(::extractHls) ?: fetchPlayerResponseHls(videoId)
     }
 
-    /** ytInitialPlayerResponse içindeki (veya JSON cevabındaki) hlsManifestUrl. */
-    private fun extractHls(html: String): String? =
-        Regex(""""hlsManifestUrl"\s*:\s*"(https:[^"]+)"""")
-            .find(html)
-            ?.groupValues
-            ?.getOrNull(1)
-            ?.replace("\\/", "/")
+    private fun extractHls(text: String): String? =
+        hlsManifestRegex.find(text)?.groupValues?.getOrNull(1)?.replace("\\/", "/")
 
-    private fun findVideoId(html: String): String? =
-        Regex(""""videoId"\s*:\s*"([\w-]{11})"""").find(html)?.groupValues?.get(1)
-
-    private fun fetchText(url: String, userAgent: String = BROWSER_USER_AGENT): String {
-        var current = url
-        repeat(5) {
-            val connection = URI(current).toURL().openConnection() as HttpURLConnection
-            try {
-                connection.connectTimeout = 6_000
-                connection.readTimeout = 10_000
-                connection.instanceFollowRedirects = false
-                connection.setRequestProperty("User-Agent", userAgent)
-                connection.setRequestProperty("Accept", "text/html,application/xhtml+xml,*/*")
-                val code = connection.responseCode
-                if (code in 300..399) {
-                    val location = connection.getHeaderField("Location")
-                        ?: error("Yönlendirme adresi yok (HTTP $code)")
-                    current = if (location.startsWith("http")) location
-                    else URI(current).resolve(location).toString()
-                    return@repeat
-                }
-                check(code in 200..299) { "HTTP $code" }
-                return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } finally {
-                connection.disconnect()
-            }
+    private fun fetchText(url: String, userAgent: String): String? = try {
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", userAgent)
+            .header("Accept", "text/html,application/xhtml+xml,*/*")
+            .build()
+        NetworkClient.http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) null else resp.body?.string()
         }
-        error("Çok fazla yönlendirme")
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
-    private suspend fun fetchPlayerResponseHls(videoId: String): String? {
-        val body = "{\"context\":{\"client\":{\"clientName\":\"WEB\",\"clientVersion\":\"2.20240726.00.00\"," +
+    private fun fetchPlayerResponseHls(videoId: String): String? = runCatching {
+        val json = "{\"context\":{\"client\":{\"clientName\":\"WEB\",\"clientVersion\":\"2.20240726.00.00\"," +
             "\"hl\":\"tr\",\"gl\":\"TR\"}},\"videoId\":\"$videoId\"}"
-        val connection = URI(INNERTUBE_PLAYER_URL).toURL().openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 6_000
-            connection.readTimeout = 10_000
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.setRequestProperty("User-Agent", BROWSER_USER_AGENT)
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.outputStream.use { it.write(body.toByteArray()) }
-            check(connection.responseCode in 200..299)
-            val json = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            return Regex(""""hlsManifestUrl"\s*:\s*"(https:[^"]+)"""")
-                .find(json)
-                ?.groupValues
-                ?.getOrNull(1)
-                ?.replace("\\/", "/")
-        } finally {
-            connection.disconnect()
+        val req = Request.Builder()
+            .url(INNERTUBE_PLAYER_URL)
+            .header("User-Agent", NetworkClient.BROWSER_UA)
+            .post(json.toRequestBody("application/json".toMediaType()))
+            .build()
+        NetworkClient.http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@use null
+            resp.body?.string()?.let(::extractHls)
         }
-    }
-
-    private const val MAX_CANDIDATES = 4
-    /** YouTube, masaüstü Chrome UA'sında player response'u bazen gizliyor; mobil UA güvenilir. */
-    private const val YOUTUBE_USER_AGENT =
-        "Mozilla/5.0 (Linux; Android 11; SM-T295) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-    private const val BROWSER_USER_AGENT =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
-    private const val INNERTUBE_PLAYER_URL =
-        "https://www.youtube.com/youtubei/v1/player?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+    }.getOrNull()
 }

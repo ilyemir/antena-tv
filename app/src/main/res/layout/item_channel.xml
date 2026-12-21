@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="58dp"
+    android:background="@drawable/bg_row_selector"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingEnd="18dp">
+
+    <!-- Sol odak çubuğu -->
+    <View
+        android:id="@+id/row_indicator"
+        android:layout_width="4dp"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent" />
+
+    <TextView
+        android:id="@+id/row_number"
+        android:layout_width="46dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:fontFamily="@font/ibm_plex_mono_medium"
+        android:textColor="@color/antena_text_secondary"
+        android:textSize="18sp" />
+
+    <TextView
+        android:id="@+id/row_name"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:fontFamily="@font/space_grotesk_medium"
+        android:singleLine="true"
+        android:textColor="@color/antena_text_secondary"
+        android:textSize="21sp" />
+
+    <TextView
+        android:id="@+id/row_group"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:fontFamily="@font/ibm_plex_sans_regular"
+        android:singleLine="true"
+        android:textColor="@color/antena_text_muted"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/row_live_dot"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:text="●"
+        android:textColor="@color/antena_accent"
+        android:textSize="12sp"
+        android:visibility="gone" />
+</LinearLayout>

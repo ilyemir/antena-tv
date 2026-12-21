@@ -6,16 +6,21 @@ Kanal D
 NOW
 TV8
 Kanal 7
-CNBC-e
-Cartoon Network
-TRT Çocuk
-TRT Belgesel
-TRT Haber
-NTV
-Habertürk
-CNN Türk
-TRT Spor
-DMAX
-TLC
+Beyaz TV
 Teve2
 TV8.5
+360 TV
+A2
+CNBC-e
+DMAX
+TLC
+TRT Haber
+NTV
+CNN Türk
+Habertürk
+Halk TV
+Sözcü TV
+TRT Belgesel
+TRT Müzik
+TRT Spor
+TRT Çocuk

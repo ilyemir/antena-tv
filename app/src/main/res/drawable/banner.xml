@@ -1,43 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TV leanback banner: 320x180dp, broadcast amber antenna mark on console black -->
+<!-- Android TV leanback banner (320x180dp): high-contrast geometric ANTENA wordmark -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="320dp"
     android:height="180dp"
     android:viewportWidth="320"
     android:viewportHeight="180">
+    <!-- Background -->
     <path
-        android:fillColor="#08090A"
+        android:fillColor="#0F1218"
         android:pathData="M0,0h320v180h-320z" />
+    <!-- Subtle inner panel -->
     <path
-        android:fillColor="#23272F"
-        android:pathData="M0,176h320v4h-320z" />
-    <!-- antenna mast -->
+        android:fillColor="#141922"
+        android:pathData="M14,14h292v152h-292z" />
+    <!-- Top thin accent bar -->
     <path
-        android:strokeColor="#E5A93C"
-        android:strokeWidth="6"
+        android:fillColor="#F0B43C"
+        android:pathData="M14,14h292v4h-292z" />
+    <!-- Left antenna emblem -->
+    <path
+        android:strokeColor="#F0B43C"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
         android:fillColor="#00000000"
-        android:pathData="M52,120 L82,58 M52,120 L22,58" />
-    <!-- signal waves -->
+        android:pathData="M46,72 A20,20 0 0 1 82,72" />
     <path
-        android:strokeColor="#8E95A2"
+        android:strokeColor="#9AA3B2"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M37,63 A32,32 0 0 1 91,63" />
+    <path
+        android:fillColor="#F0B43C"
+        android:pathData="M64,73 m-5.5,0 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
+    <path
+        android:strokeColor="#F0B43C"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M46,118 L64,84 L82,118" />
+    <path
+        android:strokeColor="#F8F9FA"
         android:strokeWidth="4"
+        android:strokeLineCap="round"
         android:fillColor="#00000000"
-        android:pathData="M36,46 a28,28 0 0 1 8,-10 M96,46 a28,28 0 0 0 -8,-10" />
-    <!-- receiver base -->
+        android:pathData="M53,106 L75,106" />
+
+    <!-- Wordmark: A N T E N A (clean stroke paths) -->
+    <!-- A -->
     <path
-        android:fillColor="#E5A93C"
-        android:pathData="M40,118 h24 v14 h-24z" />
-    <!-- wordmark -->
+        android:strokeColor="#F8F9FA"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M114,114 L125,74 L136,114 M118,101 L132,101" />
+    <!-- N -->
     <path
-        android:fillColor="#F4F4F5"
-        android:pathData="M120,66 h14 v8 h10 v6 h-10 v6 h10 v6 h-10 v8 h-14z" />
+        android:strokeColor="#F8F9FA"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M148,114 L148,74 L170,114 L170,74" />
+    <!-- T (amber highlight) -->
     <path
-        android:fillColor="#E5A93C"
-        android:pathData="M158,66 h44 v10 h-16 v32 h-12 v-32 h-16z" />
+        android:strokeColor="#F0B43C"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M182,74 L204,74 M193,74 L193,114" />
+    <!-- E -->
     <path
-        android:fillColor="#F4F4F5"
-        android:pathData="M212,66 h44 v10 h-16 v32 h-12 v-32 h-16z" />
+        android:strokeColor="#F8F9FA"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M234,74 L216,74 L216,114 L234,114 M216,94 L231,94" />
+    <!-- N -->
     <path
-        android:fillColor="#8E95A2"
-        android:pathData="M120,120 h136 v4 h-136z" />
+        android:strokeColor="#F8F9FA"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M246,114 L246,74 L268,114 L268,74" />
+    <!-- A -->
+    <path
+        android:strokeColor="#F8F9FA"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M279,114 L290,74 L301,114 M283,101 L297,101" />
+
+    <!-- Clean bottom accent rule -->
+    <path
+        android:fillColor="#2A303C"
+        android:pathData="M114,126h187v2h-187z" />
+    <path
+        android:fillColor="#F0B43C"
+        android:pathData="M114,126h48v2h-48z" />
 </vector>

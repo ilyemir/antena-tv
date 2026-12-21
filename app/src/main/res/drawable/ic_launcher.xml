@@ -1,18 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Minimal high-contrast broadcast emblem on deep charcoal -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#111317"
+        android:fillColor="#0F1218"
         android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle rounded TV screen frame -->
     <path
-        android:strokeColor="#E5A93C"
-        android:strokeWidth="6"
+        android:strokeColor="#2A303C"
+        android:strokeWidth="2.5"
+        android:fillColor="#161B24"
+        android:pathData="M24,36 h60 a6,6 0 0 1 6,6 v34 a6,6 0 0 1 -6,6 h-60 a6,6 0 0 1 -6,-6 v-34 a6,6 0 0 1 6,-6 z" />
+    <!-- Signal arcs -->
+    <path
+        android:strokeColor="#F0B43C"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
         android:fillColor="#00000000"
-        android:pathData="M34,74 L54,38 M34,74 L14,38" />
+        android:pathData="M38,24 A18,18 0 0 1 70,24" />
     <path
-        android:fillColor="#E5A93C"
-        android:pathData="M24,72 h20 v14 h-20z" />
+        android:strokeColor="#9AA3B2"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M31,17 A28,28 0 0 1 77,17" />
+    <!-- Clean geometric 'A' broadcast mark inside screen -->
+    <path
+        android:strokeColor="#F0B43C"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M41,72 L54,46 L67,72" />
+    <path
+        android:strokeColor="#F8F9FA"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M46,64 L62,64" />
+    <!-- Center broadcast dot -->
+    <path
+        android:fillColor="#F0B43C"
+        android:pathData="M54,28 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
 </vector>

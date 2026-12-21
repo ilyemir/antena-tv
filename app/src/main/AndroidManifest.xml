@@ -3,20 +3,6 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- antena.local mDNS cevaplayıcısı multicast paketlerini almak için -->
-    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- BootReceiver'ın Android 10+ arka plan Activity kısıtını aşıp kutu açılışında
-         kendiliğinden öne çıkabilmesi için ("Diğer uygulamaların üzerinde göster"). -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Açılışta Activity başlatma yedeği: ön plan servisi Android 10+ arka plan
-         kısıtının ROM'ların kabul ettiği istisnasıdır. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <!-- Android TV device; remote-only, no touchscreen required -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -24,45 +10,27 @@
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
 
     <application
-        android:name=".AntenaApplication"
-        android:label="@string/app_name"
-        android:icon="@drawable/ic_launcher"
+        android:allowBackup="true"
         android:banner="@drawable/banner"
-        android:supportsRtl="true"
-        android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Antena"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
-            android:screenOrientation="landscape"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode">
+            android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Overlay izni yokken açılışta Activity başlatmayı deneyen kısa ömürlü ön plan servisi -->
-        <service
-            android:name=".server.BootLaunchService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Açılışta TV uygulamasını öne getirmek için tek seferlik başlatma köprüsü" />
-        </service>
-        <!-- Mi Box yeniden başladığında doğrudan yayını aç (web panelinden kapatılabilir) -->
-        <receiver
-            android:name=".server.BootReceiver"
-            android:enabled="true"
-            android:exported="true"
-            android:directBootAware="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
+
     </application>
 </manifest>

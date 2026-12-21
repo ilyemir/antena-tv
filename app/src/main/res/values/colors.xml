@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="antena_bg">#08090A</color>
+    <color name="antena_surface">#F2101318</color>
+    <color name="antena_card">#E60D1016</color>
+    <color name="antena_card_focus">#FF1E2532</color>
+    <color name="antena_text_primary">#F8F9FA</color>
+    <color name="antena_text_secondary">#9AA3B2</color>
+    <color name="antena_text_muted">#747E8F</color>
+    <color name="antena_accent">#F0B43C</color>
+    <color name="antena_border">#2A303C</color>
+</resources>
