@@ -24,3 +24,6 @@
 
 # Coroutines
 -dontwarn kotlinx.coroutines.**
+
+# Accessibility wake service (bound by Android framework)
+-keep class com.ilyemir.antena.WakeService { *; }

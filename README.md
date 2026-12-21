@@ -5,7 +5,7 @@ Xiaomi TV Box S (3. Nesil) ve Android TV cihazları için **sıfırdan yeniden y
 | | |
 |---|---|
 | Paket ID | `com.ilyemir.antena` |
-| Sürüm | `2.0.0` (code 2) |
+| Sürüm | `2.1.0` (code 3) |
 | Min / Target SDK | 26 / 34 |
 | Mimari | Klasik Android View (`PlayerView` + `RecyclerView`), Jetpack Compose / Room / Ktor yok |
 | Oynatıcı | AndroidX Media3 `1.4.1` + OkHttp `4.12.0` |
@@ -16,6 +16,7 @@ Xiaomi TV Box S (3. Nesil) ve Android TV cihazları için **sıfırdan yeniden y
 ```
 com.ilyemir.antena
 ├── MainActivity.kt                  → Tek Activity: tam ekran yayın, OSD, saat, D-pad, ağ takibi
+├── WakeService.kt                   → Sıfır olaylı erişilebilirlik servisi (uyanış ve açılışta Antena'yı açar)
 ├── data/
 │   ├── Channel.kt                   → Kanal modeli (birincil + yedek + uzak URL listesi)
 │   ├── M3uParser.kt                 → Genişletilmiş M3U/M3U8 ayrıştırıcı
@@ -34,6 +35,7 @@ com.ilyemir.antena
 ## Öne Çıkan Özellikler
 
 - **Anında açılış:** Veritabanı veya web sunucusu beklenmeden gömülü listeden son izlenen kanal doğrudan başlar.
+- **Her açılış ve uyanışta otomatik başlatma (`WakeService`):** Sıfır olaylı (0% CPU) erişilebilirlik servisi, arayüz içeriği okumadan ve Home tuşuna dokunmadan yalnızca `ACTION_SCREEN_ON` ve soğuk açılışta Antena'yı öne getirir. `tvOS Launcher` ile sorunsuz birlikte çalışır.
 - **TRT canlı liste kırpıcısı:** 14.400 satırlık (~870 KB) 24 saatlik HLS medya listeleri ayrıştırılmadan önce yalnızca son 12 canlı parçaya indirgenir.
 - **Hızlı zap & freeze-frame:** `bufferForPlaybackMs = 600 ms`, `setAllowChunklessPreparation(true)`, `keepContentOnPlayerReset(true)` — siyah ekran flaşı yok.
 - **Paralel ön-çözümleme:** `web://` kanalları (DMAX, TLC) açılışta arka planda çözülüp 25 dakika önbellekte tutulur.

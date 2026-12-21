@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Antena</string>
+    <string name="wake_service_desc">Televizyon açıldığında Antena canlı yayınının otomatik başlamasını sağlar.</string>
 </resources>
